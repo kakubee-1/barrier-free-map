@@ -180,7 +180,7 @@ async function runSearch(center) {
   const msg = `<span class="spin"></span>「${esc(center.title)}」のまわり ${fmtDist(state.radius)} を探しています…`;
   setStatus(`${msg}<br><small>（10〜30秒ほどかかることがあります）</small>`);
   try {
-    const els = await overpass(center, state.radius, () => setStatus(`${msg}<br><small>（混み合っているので、予備のサーバーで探しています）</small>`));
+    const els = await overpass(center, state.radius, (n, max) => setStatus(`${msg}<br><small>（検索サーバーが混み合っているので、もう一度ためしています… ${n}/${max}回目）</small>`));
     state.places = organize(els, center, state.radius);
     state.lastKey = key; state.lastAt = Date.now();
     state.shown = PAGE;
@@ -188,7 +188,7 @@ async function runSearch(center) {
     // スマホでは、結果が出たら地図が見えるところまで送る
     if (window.innerWidth < 900) $('#status').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) {
-    console.warn(e);
+    console.warn('search failed:', e.message);
     state.places = [];
     const busy = e.status === 429 || e.status >= 500 || e.name === 'AbortError';
     setStatus(busy ? '😥 検索サーバーが混み合っています。1分ほど待ってから、もう一度「探す」を押してください。'

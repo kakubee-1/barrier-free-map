@@ -1,6 +1,6 @@
 /* アプリ本体と地図をキャッシュして、電波が弱くても開けるようにするサービスワーカー
    （検索結果はいつも最新を取りに行くので、キャッシュしません） */
-const VERSION = 'bfmap-v1.0.0';
+const VERSION = 'bfmap-v1.0.1';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/osm.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',

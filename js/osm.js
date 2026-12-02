@@ -66,7 +66,7 @@ async function findPlaces(q) {
 
 /* ---------- 施設の検索（Overpass） ---------- */
 const OVERPASS = [
-  // 公開されている無料のOverpassサーバー。1つめが混んでいる・落ちているときだけ、2つめにもう1回聞く
+  // 公開されている無料のOverpassサーバー（失敗したときだけ交互に聞き直す）
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter', // VK Maps 提供（応答が速い）
   'https://overpass-api.de/api/interpreter',                 // 本家（混み合うことが多い）
 ];
@@ -87,11 +87,18 @@ function buildQuery(c, r) {
 out tags center;`;
 }
 
+// 失敗したときだけ、待ち時間をのばしながら（サーバーの案内どおり）2つのサーバーに交互に聞き直す。最大5回
+const RETRY_WAIT = [0, 1500, 3000, 6000, 10000];
+
 async function overpass(c, r, onRetry) {
   const body = new URLSearchParams({ data: buildQuery(c, r) });
   let lastErr;
-  for (const [i, url] of OVERPASS.entries()) {
-    if (i > 0 && onRetry) onRetry();
+  for (const [i, wait] of RETRY_WAIT.entries()) {
+    const url = OVERPASS[i % OVERPASS.length];
+    if (i > 0) {
+      if (onRetry) onRetry(i + 1, RETRY_WAIT.length);
+      await sleep(wait);
+    }
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 45000);
     try {
@@ -99,7 +106,10 @@ async function overpass(c, r, onRetry) {
       if (j.remark && /runtime error/i.test(j.remark) && !(j.elements || []).length) throw new Error(j.remark);
       return j.elements || [];
     } catch (e) {
-      lastErr = e; console.warn('overpass', url, e);
+      lastErr = e; console.warn('overpass', url, e.message);
+      // 混雑・一時的な不調（429・5xx・時間切れ・通信エラー）のときだけ聞き直す
+      const retryable = !e.status || e.status === 429 || e.status >= 500;
+      if (!retryable) break;
     } finally { clearTimeout(timer); }
   }
   throw lastErr;
