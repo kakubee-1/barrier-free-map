@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>車いすおでかけマップ｜トイレ・駐車場・飲食店をまとめて検索</title>
+  <meta name="description" content="現在地や駅名から、車いすで使えるトイレ・車いす用区画のある駐車場・車いすで入りやすい飲食店をまとめて探せる無料Webアプリ。">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="車いすマップ">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="appbar">
+    <a class="brand" href="./"><img src="icons/icon.svg" alt="" width="30" height="30"><span>車いすおでかけマップ</span></a>
+    <button class="btn ghost sm" id="installBtn" hidden>📲 ホームに追加</button>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="探す場所">
+      <p class="lead">🚻 トイレ・🅿️ 駐車場・🍴 飲食店を<br class="sp">まとめて探します</p>
+
+      <form id="searchForm" class="search" autocomplete="off">
+        <label class="sr" for="q">地名・駅名</label>
+        <input id="q" type="search" enterkeyhint="search" placeholder="例：下関駅、東京駅、清水寺">
+        <button class="btn primary" id="searchBtn" type="submit">🔍 探す</button>
+      </form>
+      <button class="btn here" id="hereBtn" type="button">📍 現在地のまわりを探す</button>
+
+      <div class="radius" role="radiogroup" aria-label="探す範囲">
+        <span class="radius-label">範囲</span>
+        <button type="button" role="radio" data-r="500">500m</button>
+        <button type="button" role="radio" data-r="1000">1km</button>
+        <button type="button" role="radio" data-r="2000">2km</button>
+      </div>
+
+      <div id="candidates" class="candidates" hidden></div>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="map-wrap" aria-label="地図">
+      <div id="map"></div>
+      <button class="btn map-again" id="againBtn" type="button" hidden>🔄 地図の真ん中で探しなおす</button>
+    </section>
+
+    <section class="results" aria-label="検索結果">
+      <nav class="tabs" id="tabs" role="tablist">
+        <button role="tab" data-k="all" aria-selected="true">すべて<b>0</b></button>
+        <button role="tab" data-k="toilet">🚻 トイレ<b>0</b></button>
+        <button role="tab" data-k="parking">🅿️ 駐車場<b>0</b></button>
+        <button role="tab" data-k="food">🍴 飲食店<b>0</b></button>
+      </nav>
+      <label class="only" id="onlyWrap"><input type="checkbox" id="onlyBest"> <span id="onlyText">◎（車いすでOK）だけ表示</span></label>
+
+      <details class="legend">
+        <summary>◎・△ってなに？（マークの意味）</summary>
+        <dl>
+          <dt><span class="tag good">◎ 車いすでOK</span></dt>
+          <dd>段差がなく、車いすのまま入れて中も動ける、と登録されています。</dd>
+          <dt><span class="tag some">△ 一部OK</span></dt>
+          <dd>小さな段差がある・一部だけ使える・手伝いがあれば入れる、など条件つきです。</dd>
+          <dt><span class="tag good">♿ 車いす用区画あり</span></dt>
+          <dd>駐車場に、車いすマークの広い区画があると登録されています。</dd>
+          <dt><span class="tag">🚻 店内に車いすトイレ</span></dt>
+          <dd>そのお店・施設の中に、車いすで使えるトイレがあると登録されています。</dd>
+        </dl>
+      </details>
+
+      <p class="caution">⚠️ 情報は <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a> にボランティアが登録した内容です。古い・まちがっている場合もあるので、<strong>行く前にお店や施設に確認</strong>してください。</p>
+
+      <ol id="list" class="list"></ol>
+      <div id="empty" class="empty">
+        <p>👆 地名・駅名を入れて「探す」か、<br>「現在地のまわりを探す」を押してください。</p>
+      </div>
+      <button class="btn more" id="moreBtn" type="button" hidden>もっと見る</button>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>地図データ：<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（ODbL）／背景地図：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a></p>
+    <p>場所の検索：Nominatim（OpenStreetMap）・国土地理院　／　施設の検索：Overpass API</p>
+    <p>情報が違っていたら、<a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a> で直すと、みんなの地図が良くなります。</p>
+    <p class="sister">ほかの無料ツール：<a href="https://kakubee-1.github.io/shiori-app/" target="_blank" rel="noopener">📖 旅のしおりアプリ</a></p>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/osm.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
